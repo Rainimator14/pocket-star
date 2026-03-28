@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>摘星宇宙 V12.1 视觉美化版</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css"> 
+
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/standalone/umd/vis-network.min.js"></script>    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+
+    <div class="control-panel">
+        <div class="header-left">
+            <div class="avatar-upload-box" title="点击更换角色专属头像">
+                <img id="mainAvatar" src="https://via.placeholder.com/80?text=OC" alt="头像" onclick="document.getElementById('avatarUploader').click()">
+                <input type="file" id="avatarUploader" accept="image/*" style="display:none;" onchange="uploadAvatar(event)">
+            </div>
+            <input type="text" class="name-input" id="characterName" value="初始设定" onchange="updateName()">
+        </div>
+        
+        <div class="actions" style="flex-wrap: wrap; gap: 8px;">
+            <button class="btn" style="background: #9b59b6;" onclick="addNewChar()">➕ 新建角色</button>
+            <button class="btn" style="background: #e67e22;" onclick="openRoleSearchModal()">🔍 词条检索</button>
+            <div style="width: 2px; height: 30px; background: var(--border); margin: 0 5px;"></div>
+            
+            <button class="btn" style="background: #3498db;" onclick="exportSingleChar()">📄 导出单人</button>
+            <button class="btn btn-export" onclick="exportUniverse()">🌌 保存宇宙</button>
+            <span class="help-icon" onclick="showTutorial('export')" title="查看导出与存档规则" style="margin-left: 0; margin-right: 5px;">❔</span>
+            
+            <label class="btn btn-import">📂 本地导入 <input type="file" id="importFile" accept=".json" onchange="importData(event)"></label>
+            <div style="width: 2px; height: 30px; background: var(--border); margin: 0 5px;"></div>
+            
+            <button class="btn" style="background: #e74c3c;" onclick="deleteCurrentChar()">🗑️ 抹除此人</button>
+            <button class="btn" style="background: #607d8b;" onclick="openSettingsModal()">⚙️ 设置</button>
+            <div class="total-display" id="totalSum">¥ 0.00</div>
+        </div>
+    </div>
+
+    <div id="view-gallery" class="view-section active">
+        <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom:10px;">
+            <div class="filter-section" id="filterArea" style="margin-bottom:0; flex:1;"></div>
+            <button class="btn" id="danmakuToggleBtn" style="background: #e91e63; margin-left:15px;" onclick="toggleDanmaku()">💬 弹幕: 开启</button>
+            <button class="btn" id="multiSelectBtn" style="background: #00b09b; margin-left:15px;" onclick="toggleMultiSelectMode()">☑️ 多选模式</button>
+        </div>
+        <h2 class="section-title">👑 立绘 <span class="help-icon" onclick="showTutorial('gallery')" title="查看教程">❔</span> <label class="upload-label">➕ 上传 <input type="file" multiple accept="image/*" onchange="handleUpload(event, 'lihui')"></label></h2>
+        <div class="gallery" id="lihui-gallery" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'lihui')"></div>
+        <h2 class="section-title">🎨 普通稿件 <label class="upload-label">➕ 上传 <input type="file" multiple accept="image/*" onchange="handleUpload(event, 'normal')"></label></h2>
+        <div class="gallery" id="normal-gallery" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'normal')"></div>
+    </div>
+
+    <div id="view-profile" class="view-section">
+        <h2 class="section-title">🔮 角色能力与专属词条 <span class="help-icon" onclick="showTutorial('profile')" title="查看教程">❔</span></h2>
+        <div class="profile-container">
+            <div class="radar-box" style="position: relative;">
+                <button class="btn" style="position:absolute; top:20px; right:20px; padding:4px 8px; font-size:0.75rem; background:var(--secondary);" onclick="toggleRadarEdit()">✏️ 自定义维度</button>
+                <h3 style="margin-top:0; color:var(--primary);">🛡️ 六维能力雷达</h3>
+                
+                <div id="radarEditPanel" style="display:none; width:100%; background:rgba(0,0,0,0.03); padding:10px; border-radius:8px; margin-bottom:15px; border:1px dashed var(--border);">
+                    <div style="font-size:0.8rem; font-weight:bold; margin-bottom:8px; color:var(--primary);">重命名六维属性：</div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;" id="radarAxisInputs">
+                        </div>
+                    <button class="btn btn-export" style="width:100%; margin-top:10px; padding:6px;" onclick="saveRadarAxes()">💾 保存维度</button>
+                </div>
+
+                <svg width="260" height="260" id="radarSvg">
+                    <g transform="translate(130, 130)">
+                        <polygon points="0,-100 86,-50 86,50 0,100 -86,50 -86,-50" fill="none" stroke="var(--border)" stroke-width="2"/>
+                        <polygon points="0,-66 57,-33 57,33 0,66 -57,33 -57,-33" fill="none" stroke="var(--border)" stroke-width="1"/>
+                        <polygon id="radarPolygon" points="" fill="rgba(187, 134, 252, 0.5)" stroke="var(--primary)" stroke-width="2"/>
+                        <g id="radarLabelsGroup"></g>
+                    </g>
+                </svg>
+                <div class="radar-controls" id="radarControls"></div>
+            </div>
+
+            <div class="secret-box">
+                <h3 style="margin-top:0; color:var(--primary);">🏷️ 专属多重词条</h3>
+                <div style="display:flex; gap:10px; margin-bottom:15px;">
+                    <input type="text" id="customRoleInput" placeholder="输入身份词条 (如: 傲娇, 财阀)" style="flex:1; padding:8px; border-radius:6px; border:1px solid var(--border); background: transparent; color: var(--text);">
+                    <button class="btn btn-export" onclick="addCustomRole()">➕ 赋予词条</button>
+                </div>
+                <div id="customRolesDisplay" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:15px; border-bottom: 1px dashed var(--border); padding-bottom: 15px;"></div>
+                
+                <div id="secretStatsList"></div>
+                <button class="btn" onclick="addSecretStat()" style="width:100%; justify-content:center; margin-top:10px;">➕ 添加自定义属性</button>
+            </div>
+            <div style="width: 100%; background: var(--card-bg); padding: 25px; border-radius: 12px; border: 1px dashed var(--secondary); margin-top: 20px; box-sizing: border-box; position: relative;">
+                <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h3 style="margin:0; color:var(--primary);">📜 核心生平传记</h3>
+                    <div>
+                        <button class="btn" id="btnBioEdit" style="background:#e84393; padding:5px 10px; font-size:0.8rem; display:none;" onclick="switchBioMode('edit')">✏️ 继续编辑</button>
+                        <button class="btn" id="btnBioRead" style="background:#4caf50; padding:5px 10px; font-size:0.8rem;" onclick="switchBioMode('read')">📖 沉浸阅读 (触发魔链)</button>
+                    </div>
+                </div>
+                <textarea id="charBiography" placeholder="在这里尽情书写完整故事... (写完点击右上角【沉浸阅读】即可触发词条与年份的魔法链接！)" class="edit-textarea" style="height: 250px; font-family: 'Noto Serif SC', serif; font-size: 1rem; line-height: 1.8;" onchange="updateBiography()"></textarea>
+                <div id="charBiographyPreview" style="display:none; min-height: 250px; font-family: 'Noto Serif SC', serif; font-size: 1.05rem; line-height: 2; color: var(--text); padding: 10px; white-space: pre-wrap;"></div>
+            </div>
+        </div>
+    </div>
+
+   <div id="view-timeline" class="view-section">
+        <h2 class="section-title">⏳ 宇宙编年史 <span class="help-icon" onclick="showTutorial('timeline')" title="查看教程">❔</span></h2>
+        <div class="timeline-layout">
+            <div class="timeline-main-area">
+                <div class="timeline-wrapper" id="timelineList"></div>
+                <div class="minimap-panel">
+                    <div class="minimap-title">📡 纪元概览与筛选</div>
+                    <div class="minimap-filters" id="minimapFilters"></div>
+                    <div class="minimap-track" id="minimapTrack"></div>
+                </div>
+            </div>
+            <div class="timeline-edit-area">
+                <h3 style="margin-top:0; color:var(--primary);">✍️ 记录新纪元</h3>
+                <input type="text" id="tlYear" placeholder="年份 (例: 公元200)" class="edit-input">
+                <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+                    <input type="color" id="tlColor" value="#9c88ff" class="color-picker" title="选择事件专属颜色">
+                    <span style="font-size:0.8rem; color:var(--text);">设定事件颜色</span>
+                </div>
+                <input type="text" id="tlEvent" placeholder="事件概要 (短标题)" class="edit-input">
+                <textarea id="tlDetail" placeholder="具体细节记录在这儿..." class="edit-textarea"></textarea>
+                <button class="btn btn-export" style="width:100%; justify-content:center;" onclick="addTimeline()">💾 铭刻进历史</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-relations" class="view-section">
+        <h2 class="section-title">🕸️ 人物羁绊网 <span class="help-icon" onclick="showTutorial('relations')" title="查看教程">❔</span></h2>
+        <div class="relations-box">
+            <div class="add-tl-form">
+                <input type="text" id="relName" placeholder="对方姓名" style="width:120px;">
+                <input type="text" id="relType" placeholder="关系 (例: 宿敌)" style="width:120px;">
+                <input type="text" id="relDesc" placeholder="简述羁绊..." style="flex:1;">
+                <button class="btn btn-import" onclick="addRelation()">🔗 建立羁绊</button>
+            </div>
+            <div class="relation-cards" id="relationList"></div>
+            <div style="display:flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; border-bottom: 2px solid var(--border); padding-bottom: 10px;">
+                <h3 style="margin:0; color:var(--primary);">🌌 命运交织之网</h3>
+                <button class="btn btn-export" id="globalNetworkBtn" onclick="toggleGlobalNetwork()">🌐 切换为：全宇宙总览</button>
+            </div>
+            <div id="networkMap"></div>
+        </div>
+    </div>
+
+    <div id="view-wiki" class="view-section">
+        <h2 class="section-title">🌍 宇宙百科全书 (全局设定) <span class="help-icon" onclick="showTutorial('wiki')" title="查看教程">❔</span></h2>
+        <div class="timeline-layout" style="height: 70vh;">
+            <div class="timeline-main-area" style="flex: 3; padding: 20px; overflow-y: auto;" id="wikiListArea">
+                <button class="btn btn-export" style="width: 100%; margin-bottom: 15px;" onclick="createNewWiki()">➕ 缔造新词条</button>
+                <div id="wikiList"></div>
+            </div>
+            <div class="timeline-edit-area" style="flex: 7; display:none;" id="wikiEditorArea">
+                <div style="display:flex; gap:10px;">
+                    <input type="text" id="wikiCategory" placeholder="母分类 (例: 势力/种族)" class="edit-input" style="flex:3; font-family: 'Noto Serif SC', serif;" onchange="saveWiki()">
+                    <input type="text" id="wikiTitle" placeholder="子词条名 (例: 暮色共和)" class="edit-input" style="flex:7; font-size: 1.2rem; font-weight: bold; font-family: 'Noto Serif SC', serif;" onchange="saveWiki()">
+                </div>
+                <textarea id="wikiDesc" placeholder="详细设定、历史渊源、运转法则..." class="edit-textarea" style="height: 100%; font-family: 'Noto Serif SC', serif; font-size: 1rem; line-height: 1.8;" onchange="saveWiki()"></textarea>
+                <button class="btn btn-import" style="width:100%; justify-content:center; margin-top: 10px;" onclick="deleteCurrentWiki()">🗑️ 抹除此词条</button>
+            </div>
+        </div>
+    </div>  
+
+    <div id="view-library" class="view-section">
+        <h2 class="section-title">📚 记忆图书馆 (视觉小说) <span class="help-icon" onclick="showTutorial('library')" title="查看教程">❔</span></h2>
+        <div class="timeline-layout" style="height: 75vh;">
+            <div class="timeline-main-area" style="flex: 3; padding: 20px; overflow-y: auto;" id="bookListArea">
+                <button class="btn btn-export" style="width: 100%; margin-bottom: 15px;" onclick="createNewBook()">➕ 撰写新卷</button>
+                <div id="bookShelf" style="display:flex; flex-direction:column; gap:15px;"></div>
+            </div>
+            <div class="timeline-edit-area" style="flex: 7; display:none;" id="bookEditorArea">
+                <div style="display:flex; gap:10px; margin-bottom: 10px;">
+                    <input type="text" id="bookTitle" placeholder="书名 (例: 血色黎明)" class="edit-input" style="flex:4; font-size: 1.5rem; font-weight: bold; font-family: 'Noto Serif SC', serif;" onchange="saveBook()">
+                    <select id="bookCoverSelect" class="edit-input" style="flex:3; font-family: 'Noto Serif SC', serif;" onchange="saveBook()">
+                        <option value="">(选择画廊图片作封面)</option>
+                    </select>
+                </div>
+                <hr style="border:0; border-top:1px dashed var(--border); margin-bottom: 15px;">
+                
+                <div style="display:flex; gap:10px; height:100%; overflow:hidden;">
+                    <div style="flex:3; border-right:1px solid var(--border); padding-right:10px; overflow-y:auto;" id="chapterListArea">
+                        <button class="btn" style="width:100%; background:var(--secondary); font-size:0.8rem; margin-bottom:10px;" onclick="createNewChapter()">➕ 新增章节</button>
+                        <div id="chapterList"></div>
+                    </div>
+                    <div style="flex:7; display:none; flex-direction:column;" id="chapterEditorArea">
+                        <input type="text" id="chapterTitle" placeholder="章节名 (例: 第一章：雨夜)" class="edit-input" style="font-weight:bold;" onchange="saveChapter()">
+                        <textarea id="chapterContent" placeholder="开始撰写正文... (支持魔链引擎)" class="edit-textarea" style="flex:1; font-family: 'Noto Serif SC', serif; line-height:1.8;" onchange="saveChapter()"></textarea>
+                        
+                        <div style="background: rgba(0,0,0,0.03); padding:10px; border-radius:8px; display:flex; flex-direction:column; gap:5px; margin-bottom:10px; border: 1px solid var(--border);">
+                            <div style="font-size:0.8rem; font-weight:bold; color:var(--primary);">✨ 沉浸式场景绑定 (AVG引擎)</div>
+                            <div style="display:flex; gap:10px;">
+                                <select id="chapterCgSelect" class="edit-input" style="flex:1; padding:5px; margin-bottom:0;" onchange="saveChapter()">
+                                    <option value="">(无背景 CG)</option>
+                                </select>
+                                <input type="text" id="chapterBgm" placeholder="本章专属 BGM (URL)" class="edit-input" style="flex:1; padding:5px; margin-bottom:0;" onchange="saveChapter()">
+                            </div>
+                        </div>
+                        
+                        <div style="display:flex; gap:10px;">
+                            <button class="btn btn-import" style="flex:1;" onclick="deleteCurrentChapter()">🗑️ 删章</button>
+                            <button class="btn btn-export" style="flex:2;" onclick="enterZenMode()">📖 沉浸阅读本章</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="zenReaderOverlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background-color:#050505; background-size:cover; background-position:center; z-index:99999; transition: background-image 1s ease-in-out;">
+        <div id="zenGlass" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); backdrop-filter:blur(8px); z-index:1;"></div>
+        <div style="position:absolute; top:20px; right:30px; z-index:10; cursor:pointer; color:#fff; font-size:2.5rem; opacity:0.4; transition:0.3s;" onclick="exitZenMode()" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4" title="退出沉浸模式">✖</div>
+        <div style="position:relative; z-index:2; width:100%; height:100%; display:flex; justify-content:center; overflow-y:auto; padding: 60px 20px;">
+            <div style="width:100%; max-width:800px; color:#eaeaea; font-family:'Noto Serif SC', serif; font-size:1.2rem; line-height:2.2; text-shadow: 0 2px 4px rgba(0,0,0,0.9); margin-bottom: 100px;">
+                <h1 id="zenTitle" style="text-align:center; font-family:'Cinzel', 'Noto Serif SC', serif; margin-bottom:40px; color:var(--secondary); font-size:2.5rem; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 20px;"></h1>
+                <div id="zenBody" style="white-space: pre-wrap;"></div>
+            </div>
+        </div>
+    </div> 
+
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-content">
+            <div class="modal-left"><img id="modalPreviewImg" src=""></div>
+            <div class="modal-right">
+                <h3>📜 稿件深度设定</h3>
+                <label style="font-weight:bold; color:var(--primary);">🏷️ 标签打标：</label>
+                <div class="modal-tags-area">
+                    <div class="modal-tag-list" id="modalTagList"></div>
+                    <div class="add-tag-group">
+                        <input type="text" id="newTagInput" placeholder="输入新标签名...">
+                        <button class="btn" onclick="createNewTag()">新建标签</button>
+                    </div>
+                </div>
+                <label style="font-weight:bold; color:var(--primary); margin-top:10px;">📖 背后故事：</label>
+                <textarea id="modalStory" placeholder="记录这张图发生的情节..."></textarea>
+                
+                <label style="font-weight:bold; color:var(--primary); margin-top:10px;">🌌 世界观补充：</label>
+                <textarea id="modalWorldview" placeholder="位面、法则或物品说明..."></textarea>
+                
+                <div class="modal-actions">
+                    <button class="btn" style="background:#3498db; margin-right:auto;" onclick="downloadCurrentImage()">⬇️ 提取此图</button>
+                    
+                    <button class="btn" style="background:#8d6e63;" onclick="closeModal()">收起卷轴</button>
+                    <button class="btn btn-export" onclick="saveModalData()">💾 保存设定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="music-player">
+        <div class="music-header">
+            <span>🎵 专属 BGM</span>
+            <span style="font-size:1.2rem; cursor:pointer;" onclick="this.parentElement.parentElement.style.display='none'" title="关闭播放器">×</span>
+        </div>
+        <input type="text" id="bgmUrlInput" class="music-input" placeholder="填入 MP3 或网易云 URL..." onchange="updateBgm()">
+        <audio id="bgmAudio" controls loop></audio>
+    </div>
+    <div class="danmaku-stage" id="danmakuStage"></div>
+
+    <div class="dock-hover-zone"></div>
+    <div class="mac-dock">
+        <div id="dock-characters" style="display: flex; gap: 10px;"></div>
+        <div class="dock-icon" id="nav-library" data-tooltip="记忆图书馆" onclick="switchView('library')">📚</div>
+        <div class="dock-icon" id="nav-wiki" data-tooltip="世界百科" onclick="switchView('wiki')">🌍</div>
+        <div class="dock-divider"></div>
+        <div class="dock-icon active" id="nav-gallery" data-tooltip="画廊" onclick="switchView('gallery')">🖼️</div>
+        <div class="dock-icon" id="nav-profile" data-tooltip="档案" onclick="switchView('profile')">📊</div>
+        <div class="dock-icon" id="nav-timeline" data-tooltip="编年史" onclick="switchView('timeline')">⏳</div>
+        <div class="dock-icon" id="nav-relations" data-tooltip="羁绊联系" onclick="switchView('relations')">🕸️</div>
+        <div class="dock-divider"></div>
+        <div class="dock-icon" data-tooltip="发送弹幕" onclick="promptDanmaku()">💬</div>
+        <div class="dock-icon" data-tooltip="昼夜切换" onclick="toggleTheme()">🌙</div>
+        <div class="dock-icon" data-tooltip="唤醒播放器" onclick="document.querySelector('.music-player').style.display='flex'">🎵</div>
+    </div>
+
+    <script src="app.js"></script>
+    <div id="magicTooltip" class="magic-tooltip"></div>
+
+    <div class="modal-overlay" id="settingsModal" style="z-index: 100000;">
+        <div class="modal-content" style="max-width: 500px; height: auto; flex-direction: column; padding: 30px;">
+            <h3 style="margin-top:0; color:var(--primary); border-bottom: 1px dashed var(--border); padding-bottom: 10px;">⚙️ 全局偏好设置</h3>
+
+            <div style="display:flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                <span style="font-weight:bold; color:var(--text);">🎨 世界主题</span>
+                <select id="themeSelect" class="edit-input" style="width: 200px; margin-bottom: 0;" onchange="saveSettings()">
+                    <option value="default">📜 经典羊皮卷 (默认)</option>
+                    <option value="scifi">🌌 星际旅行</option>
+                    <option value="strawberry">🍰 奶油草莓</option>
+                    <option value="starmoon">☪️ 占卜星月</option>
+                    <option value="misty">🪷 雾隐钟鸣</option>
+                    </select>
+            </div>
+
+            <div style="display:flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                <span style="font-weight:bold; color:var(--text);">🖥️ 程序坞显示模式</span>
+                <select id="dockModeSelect" class="edit-input" style="width: 200px; margin-bottom: 0;" onchange="saveSettings()">
+                    <option value="always">📌 常驻显示 (默认)</option>
+                    <option value="autohide">👻 智能隐藏 (靠近底端显示)</option>
+                </select>
+            </div>
+            <div style="display:flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                <span style="font-weight:bold; color:var(--text);">📸 稿件洗印画质</span>
+                <select id="imageQualitySelect" class="edit-input" style="width: 200px; margin-bottom: 0;" onchange="saveSettings()">
+                    <option value="compressed">🟢 1080P 高清压缩 (默认/防崩)</option>
+                    <option value="original">🔴 无损原图直出 (吃内存/易崩)</option>
+                </select>
+            </div>
+            <div style="display:flex; justify-content: space-between; align-items: center; margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--border);">
+                <span style="font-weight:bold; color:var(--text);">📦 宇宙黑匣子 (防丢急救站)</span>
+                <div style="display:flex; gap: 10px; align-items: center;">
+                    <button class="btn btn-import" onclick="manualRecoverBlackBox()" style="font-size:0.8rem; padding:6px 12px;">📥 提取抢救数据</button>
+                    <select id="autoSaveSelect" class="edit-input" style="width: 100px; margin-bottom: 0;" onchange="saveSettings()">
+                        <option value="on">🟢 自动备份</option>
+                        <option value="off">🔴 停用</option>
+                    </select>
+                </div>
+            </div>
+            <div id="lastBackupTime" style="font-size:0.8rem; color:var(--secondary); text-align:right; margin-top:8px;">上次备份: 无</div>
+            <div class="modal-actions" style="margin-top: 30px; justify-content: center;">
+                <button class="btn btn-export" onclick="closeSettingsModal()">✅ 确定</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="tutorialModal" style="z-index: 100001;">
+        <div class="modal-content" style="max-width: 400px; height: auto; flex-direction: column; padding: 30px; text-align: center;">
+            <h3 style="margin-top:0; color:var(--primary); border-bottom: 1px dashed var(--border); padding-bottom: 10px;">💡 造物主指南</h3>
+            <div id="tutorialContent" style="font-size: 1.05rem; line-height: 1.8; color: var(--text); margin: 20px 0; text-align: left;"></div>
+            <div class="modal-actions" style="justify-content: center;">
+                <button class="btn btn-export" onclick="document.getElementById('tutorialModal').style.display='none'">明白啦！</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="updateModal" style="z-index: 100002;">
+        <div class="modal-content" style="max-width: 500px; height: auto; flex-direction: column; padding: 30px; position: relative;">
+            <button style="position:absolute; top:15px; right:15px; background:none; border:none; font-size:1.5rem; cursor:pointer; color:var(--text); transition:0.2s;" onmouseover="this.style.color='red'" onmouseout="this.style.color='var(--text)'" onclick="document.getElementById('updateModal').style.display='none'">✖</button>
+            <div id="updateContent"></div>
+            <div class="modal-actions" style="margin-top: 25px; justify-content: space-between;">
+                <button class="btn update-history-btn" id="btnShowHistory" onclick="renderUpdateHistory()">📜 翻阅往期纪事</button>
+                <button class="btn btn-export" onclick="document.getElementById('updateModal').style.display='none'">🚀 开启宇宙</button>
+            </div>
+        </div>
+    </div>
+<div id="multiSelectBar" class="multi-select-bar">
+        <span>已选: <span id="selectCount" style="color:#00b09b; font-weight:bold; font-size:1.2rem;">0</span> 张</span>
+        <span style="color:rgba(255,255,255,0.3);">|</span>
+        <span>总价: <span id="selectPrice" style="color:#ffeb3b; font-weight:bold; font-size:1.2rem;">¥ 0.00</span></span>
+        <button class="btn btn-export" style="padding: 6px 16px; font-size: 0.85rem; margin-left:10px; background:#4caf50;" onclick="exportGalleryImage()">📸 生成价目表</button>
+        <button class="btn" style="padding: 6px 16px; font-size: 0.85rem; margin-left:5px; background:#e91e63;" onclick="toggleMultiSelectMode()">退出选择</button>
+    </div>
+<div class="modal-overlay" id="compareModal" style="z-index: 100003;">
+        <div class="modal-content" style="max-width: 900px; padding: 40px; background: #fafafa; display:flex; flex-direction:column; overflow-y:auto; height: 85vh; position:relative;">
+            <button style="position:absolute; top:20px; right:20px; background:none; border:none; font-size:1.8rem; cursor:pointer; color:#999; transition:0.2s; z-index:10;" onmouseover="this.style.color='red'" onmouseout="this.style.color='#999'" onclick="document.getElementById('compareModal').style.display='none'">✖</button>
+            
+            <button id="btnExportCompare" class="btn btn-export" style="position:absolute; top:20px; left:20px; background:#6c5ce7; box-shadow: 0 4px 10px rgba(0,0,0,0.1); z-index:10;" onclick="exportCompareImage()">📸 导出长图</button>
+            
+            <div style="text-align:center; margin-bottom: 30px; margin-top: 10px;">
+                <h2 style="font-family:'Noto Serif SC', serif; margin:0 0 10px 0; color:#333; letter-spacing: 2px; display: flex; justify-content: center; align-items: center; gap: 10px;">
+                    <span>【</span>
+                    <input type="text" id="compareRelType" value="宿命" style="font-family:'Noto Serif SC', serif; font-size: 1.8rem; font-weight: bold; color: var(--primary); text-align: center; border: none; border-bottom: 2px dashed var(--border); background: transparent; width: 140px; outline: none; transition: 0.3s;" title="点击可直接修改羁绊关系">
+                    <span>】 羁 绊 档 案</span>
+                </h2>
+                <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;" id="compareRelTags">
+                    <span class="rel-quick-tag" onclick="document.getElementById('compareRelType').value=this.innerText">情侣</span>
+                    <span class="rel-quick-tag" onclick="document.getElementById('compareRelType').value=this.innerText">宿敌</span>
+                    <span class="rel-quick-tag" onclick="document.getElementById('compareRelType').value=this.innerText">师徒</span>
+                    <span class="rel-quick-tag" onclick="document.getElementById('compareRelType').value=this.innerText">主从</span>
+                    <span class="rel-quick-tag" onclick="document.getElementById('compareRelType').value=this.innerText">亲友</span>
+                    <span class="rel-quick-tag" onclick="document.getElementById('compareRelType').value=this.innerText">陌路</span>
+                    <span class="rel-quick-tag" onclick="document.getElementById('compareRelType').value=this.innerText">孽缘</span>
+                </div>
+            </div>
+            
+            <div style="display:flex; width:100%; gap:40px; justify-content: center;">
+                <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+                    <img id="compareAvatarA" src="" style="width:120px; height:120px; object-fit:cover; border: 1px solid #ddd; padding: 5px; background: white; margin-bottom:15px;">
+                    <div id="compareNameA" style="font-size:1.6rem; font-weight:bold; color:#e91e63; font-family:'Noto Serif SC', serif; margin-bottom:10px; letter-spacing: 2px;"></div>
+                    
+                    <div style="font-weight:bold; font-size:1.1rem; color:#333; margin-top: 10px; margin-bottom: 10px; letter-spacing: 1px;">六维能力</div>
+                    <svg width="260" height="260" id="radarSvgA">
+                        <g transform="translate(130, 130)">
+                            <polygon points="0,-100 86,-50 86,50 0,100 -86,50 -86,-50" class="radar-grid-poly-clean"/>
+                            <polygon points="0,-66 57,-33 57,33 0,66 -57,33 -57,-33" class="radar-grid-poly-clean"/>
+                            <polygon points="0,-33 28,-16 28,16 0,33 -28,16 -28,-16" class="radar-grid-poly-clean"/>
+                            <g class="radar-grid-axes-clean">
+                                <line x1="0" y1="0" x2="0" y2="-100"/><line x1="0" y1="0" x2="86" y2="-50"/><line x1="0" y1="0" x2="86" y2="50"/><line x1="0" y1="0" x2="0" y2="100"/><line x1="0" y1="0" x2="-86" y2="50"/><line x1="0" y1="0" x2="-86" y2="-50"/>
+                            </g>
+                            <polygon points="" class="radar-fill-poly-clean fill-color-a"/>
+                            <g class="radar-labels-group"></g>
+                        </g>
+                    </svg>
+                    <div id="compareRoleA" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:25px; width: 100%;"></div>
+                </div>
+
+                <div style="width:1px; background: #ddd; opacity: 0.5;"></div>
+
+                <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+                    <img id="compareAvatarB" src="" style="width:120px; height:120px; object-fit:cover; border: 1px solid #ddd; padding: 5px; background: white; margin-bottom:15px;">
+                    <div id="compareNameB" style="font-size:1.6rem; font-weight:bold; color:#00b09b; font-family:'Noto Serif SC', serif; margin-bottom:10px; letter-spacing: 2px;"></div>
+                    
+                    <div style="font-weight:bold; font-size:1.1rem; color:#333; margin-top: 10px; margin-bottom: 10px; letter-spacing: 1px;">六维能力</div>
+                    <svg width="260" height="260" id="radarSvgB">
+                        <g transform="translate(130, 130)">
+                            <polygon points="0,-100 86,-50 86,50 0,100 -86,50 -86,-50" class="radar-grid-poly-clean"/>
+                            <polygon points="0,-66 57,-33 57,33 0,66 -57,33 -57,-33" class="radar-grid-poly-clean"/>
+                            <polygon points="0,-33 28,-16 28,16 0,33 -28,16 -28,-16" class="radar-grid-poly-clean"/>
+                            <g class="radar-grid-axes-clean">
+                                <line x1="0" y1="0" x2="0" y2="-100"/><line x1="0" y1="0" x2="86" y2="-50"/><line x1="0" y1="0" x2="86" y2="50"/><line x1="0" y1="0" x2="0" y2="100"/><line x1="0" y1="0" x2="-86" y2="50"/><line x1="0" y1="0" x2="-86" y2="-50"/>
+                            </g>
+                            <polygon points="" class="radar-fill-poly-clean fill-color-b"/>
+                            <g class="radar-labels-group"></g>
+                        </g>
+                    </svg>
+                    <div id="compareRoleB" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:25px; width: 100%;"></div>
+                </div>
+            </div>
+
+            <div style="width: 100%; margin-top: 40px; border-top: 1px dashed #ccc; padding-top: 30px;">
+                <h3 style="margin-top:0; color:#333; text-align:center; font-family: 'Noto Serif SC', serif; margin-bottom: 20px; letter-spacing: 1px;">自 定 义 属 性 对 比</h3>
+                <div id="compareStatsList" style="display:flex; flex-direction:column; gap:12px; overflow-y:auto; max-height:250px;"></div>
+            </div>
+        </div>
+    </div>
+<div class="modal-overlay" id="roleSearchModal" style="z-index: 100004;">
+        <div class="modal-content" style="max-width: 600px; height: 70vh; flex-direction: column; padding: 30px; background: var(--card-bg);">
+            <button style="position:absolute; top:15px; right:15px; background:none; border:none; font-size:1.5rem; cursor:pointer; color:var(--text); transition:0.2s;" onmouseover="this.style.color='red'" onmouseout="this.style.color='var(--text)'" onclick="document.getElementById('roleSearchModal').style.display='none'">✖</button>
+            <h3 style="margin-top:0; color:var(--primary); font-family: 'Noto Serif SC', serif; border-bottom: 1px dashed var(--border); padding-bottom: 10px;">🔍 宇宙图鉴：按词条检索</h3>
+            
+            <div id="roleSearchTags" style="display:flex; flex-wrap:wrap; gap:8px; margin-top: 15px; margin-bottom: 20px;"></div>
+            
+            <div id="roleSearchResults" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 15px; overflow-y:auto; padding-right:5px; flex:1;"></div>
+        </div>
+    </div>
+</body>
+</html>
